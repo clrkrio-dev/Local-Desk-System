@@ -1,0 +1,99 @@
+/* macOS 26 inspired "Liquid Glass" theme, tuned for iPad Air 2.
+   No live refraction: blur, tint and edge highlights stand in for it. */
+:root {
+  --bg: #10131c;
+  --glass: rgba(32, 35, 46, 0.56);
+  --fill: rgba(255, 255, 255, 0.09);
+  --fill-press: rgba(255, 255, 255, 0.2);
+  --line: rgba(255, 255, 255, 0.14);
+  --muted: #c3c8d6;
+  --accent: #0a6fe0;
+  --accent-soft: #8cc6ff;
+  /* Bright top-left and faint bottom-right edges read as a glass rim. */
+  --shine: inset 1px 1px 0 rgba(255, 255, 255, 0.22), inset -1px -1px 0 rgba(255, 255, 255, 0.07);
+  --shadow: 0 14px 40px rgba(0, 0, 0, 0.34);
+  --r-panel: 30px;
+  --pad: 16px;
+  --r-inner: calc(var(--r-panel) - var(--pad)); /* concentric corners */
+}
+
+/* Original wallpaper, drawn on its own fixed layer (smoother on iPadOS). */
+body { background: var(--bg); }
+body::before {
+  content: ""; position: fixed; z-index: -1; top: 0; right: 0; bottom: 0; left: 0;
+  background:
+    radial-gradient(ellipse 75% 55% at 8% 12%, rgba(38, 112, 190, 0.75), transparent 70%),
+    radial-gradient(ellipse 60% 55% at 92% 18%, rgba(98, 72, 170, 0.62), transparent 70%),
+    radial-gradient(ellipse 80% 50% at 75% 98%, rgba(28, 128, 140, 0.55), transparent 70%),
+    radial-gradient(ellipse 55% 40% at 15% 90%, rgba(150, 70, 120, 0.4), transparent 70%),
+    linear-gradient(160deg, #172238, #10131c 55%, #181526);
+}
+
+.panel, .dock, .modal {
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  backdrop-filter: blur(24px) saturate(170%);
+}
+.panel {
+  padding: var(--pad); border-radius: var(--r-panel);
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.09), transparent 45%), var(--glass);
+}
+.panel-head h2 { padding-left: 6px; font-weight: 700; }
+
+/* Transparent menu bar; a soft scrim keeps text legible while scrolling. */
+.menubar {
+  border: 0; -webkit-backdrop-filter: none; backdrop-filter: none;
+  background: linear-gradient(rgba(12, 15, 24, 0.92), rgba(12, 15, 24, 0.7) 65%, transparent);
+  min-height: calc(48px + env(safe-area-inset-top));
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.chip { background: var(--glass); box-shadow: var(--shine); }
+.board { padding-top: 8px; }
+
+.card, .row, input:not([type="checkbox"]), textarea { border-radius: var(--r-inner); }
+.card { background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04)); border-color: transparent; }
+.card.add { border-color: rgba(255, 255, 255, 0.28); }
+
+/* Layered squircle icons */
+.tile, .dock-icon {
+  position: relative; overflow: hidden;
+  box-shadow: var(--shine), 0 5px 12px rgba(0, 0, 0, 0.28);
+}
+.tile { width: 44px; height: 44px; border-radius: 14px; }
+.tile::after, .dock-icon::after {
+  content: ""; position: absolute; top: 0; right: 0; left: 0; height: 50%;
+  background: linear-gradient(rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.02));
+  pointer-events: none;
+}
+.violet { background: linear-gradient(#7b5fd6, #5a3fb4); } .blue { background: linear-gradient(#237bdc, #1257a8); }
+.green { background: linear-gradient(#23894f, #156238); } .teal { background: linear-gradient(#1d868e, #105d66); }
+.orange { background: linear-gradient(#c25e1c, #96400f); } .amber { background: linear-gradient(#98700c, #6f4d04); }
+.pink { background: linear-gradient(#b8457e, #8c2a5c); }
+
+/* Capsule controls */
+.btn, .segmented, .segmented button, .new-task input, .chip, .pill { border-radius: 999px; }
+.btn { box-shadow: var(--shine); border-color: transparent; }
+.btn.ghost { box-shadow: none; padding: 0 10px; }
+.btn.primary { background: linear-gradient(#1578e8, #0862c9); }
+.new-task input { padding-left: 18px; }
+.segmented button[aria-pressed="true"] { background: rgba(255, 255, 255, 0.22); }
+.box { border-radius: 50%; }
+.track { height: 8px; border-radius: 4px; }
+.fill { border-radius: 4px; }
+.time { font-weight: 200; }
+
+.dock { gap: 4px; padding: 7px; border-radius: 34px; background: linear-gradient(rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04)), rgba(32, 35, 46, 0.55); }
+.dock button { min-height: 68px; gap: 4px; border-radius: 27px; color: var(--muted); }
+.dock button[aria-current] { background: rgba(255, 255, 255, 0.17); box-shadow: var(--shine); color: #fff; }
+.dock-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 13px; color: #fff; }
+
+.modal { padding: var(--pad); border-radius: var(--r-panel); background: rgba(40, 43, 55, 0.86); box-shadow: var(--shadow), var(--shine); }
+.modal h2, .modal > p { padding: 0 6px; }
+.scrim { background: rgba(5, 8, 16, 0.5); }
+
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .panel, .dock { background: #252937; }
+  .menubar { background: #141824; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .panel, .dock, .modal { background: #252937; -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

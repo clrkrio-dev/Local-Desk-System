@@ -1,0 +1,8 @@
+fastapi
+uvicorn
+psutil
+websockets
+winrt-Windows.Media.Control
+winrt-Windows.Foundation
+winrt-Windows.Storage.Streams
+pycaw

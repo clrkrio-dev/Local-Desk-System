@@ -1,0 +1,9 @@
+/* Black theme finish: one corner style and a calmer dock. */
+.btn, .segmented, .new-task input, .chip, .pill, .card .tile { border-radius: 10px; }
+.segmented button { border-radius: 8px; }
+.box { border-radius: 7px; }
+.dock { border-radius: 18px; }
+.dock button { border-radius: 12px; }
+.dock-icon { background: none; box-shadow: none; color: var(--muted); }
+.dock-icon::after { display: none; }
+.dock button[aria-current] .dock-icon { background: var(--accent); color: #fff; }
