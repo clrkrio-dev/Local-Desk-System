@@ -5,4 +5,6 @@ websockets
 winrt-Windows.Media.Control
 winrt-Windows.Foundation
 winrt-Windows.Storage.Streams
+winrt-Windows.UI.Notifications
+winrt-Windows.Data.Xml.Dom
 pycaw

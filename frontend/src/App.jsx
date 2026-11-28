@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import Customize from './components/Customize.jsx'
 import Icon from './components/Icon.jsx'
-import { applyCustomize, DEFAULTS } from './config/customize.js'
+import { applyCustomize, DEFAULTS, normalizeCustomize } from './config/customize.js'
 import { PanelIdContext, PanelStateContext } from './components/PanelIdContext.js'
 import Monitor from './components/Monitor.jsx'
+import Pairing from './components/Pairing.jsx'
 import Settings from './components/Settings.jsx'
 import Shortcuts from './components/Shortcuts.jsx'
 import { dayKey } from './dates.js'
 import { commands as defaultCommands, shortcuts as defaultShortcuts } from './config.js'
+import { useAuth } from './hooks/useAuth.js'
 import { useStats } from './hooks/useStats.js'
 import { canStore, useStored } from './hooks/useStored.js'
 import { useTimer } from './hooks/useTimer.js'
@@ -19,6 +21,11 @@ import Weather from './widgets/Weather.jsx'
 
 const PANEL_IDS = ['tasks', 'shortcuts', 'weather', 'system', 'activity', 'music']
 const EMPTY_ORDER = []
+
+function readRoute() {
+  const hash = window.location.hash.slice(1)
+  return ['fullscreen', 'customize', 'settings'].includes(hash) ? hash : 'main'
+}
 
 function useNow() {
   const [now, setNow] = useState(() => new Date())
@@ -49,7 +56,7 @@ function earlierShortcuts() {
   }
 }
 
-export default function App() {
+function Desk({ auth }) {
   const [custom, setCustom] = useStored('desk.customize', DEFAULTS)
   const [route, setRoute] = useState(readRoute)
   const [toast, setToast] = useState('')
@@ -73,7 +80,10 @@ export default function App() {
       return list.includes(id) ? list.filter((x) => x !== id) : [...list, id]
     })
   }, [setCollapsed])
-  const panelState = useMemo(() => ({ collapsed: Array.isArray(collapsed) ? collapsed : [], toggle: togglePanel }), [collapsed, togglePanel])
+  const panelState = useMemo(() => ({
+    collapsed: Array.isArray(collapsed) ? collapsed : [],
+    toggle: togglePanel,
+  }), [collapsed, togglePanel])
   const shortcuts = savedShortcuts || [...defaultShortcuts, ...earlier]
   const commands = savedCommands || defaultCommands
   const stats = useStats()
@@ -82,22 +92,16 @@ export default function App() {
   useTheme(theme)
 
   useEffect(() => {
-    applyCustomize(custom)
-  }, [custom])
+    const normalized = normalizeCustomize(custom)
+    applyCustomize(normalized)
+    if (Object.keys(normalized).some((key) => normalized[key] !== custom?.[key])) setCustom(normalized)
+  }, [custom, setCustom])
 
   useEffect(() => {
-    const sync = () => setPage(window.location.hash === '#fullscreen' ? 'full' : 'main')
+    const sync = () => setRoute(readRoute())
     window.addEventListener('hashchange', sync)
     return () => window.removeEventListener('hashchange', sync)
   }, [])
-
-  useEffect(() => {
-    if (settingsOpen) document.getElementById('settings')?.scrollIntoView({ behavior: 'smooth' })
-  }, [settingsOpen])
-
-  useEffect(() => {
-    if (customOpen) document.getElementById('customize')?.scrollIntoView({ behavior: 'smooth' })
-  }, [customOpen])
 
   const toastTimer = useRef()
   const drag = useRef(null)
@@ -150,26 +154,47 @@ export default function App() {
     e.currentTarget.setPointerCapture(e.pointerId)
     drag.current = { id: panel.dataset.panel, pointerId: e.pointerId, x: e.clientX, y: e.clientY, panel }
     panel.classList.add('dragging')
+    document.body.classList.add('is-dragging')
+  }
+
+  function clearDrop(el) {
+    el?.classList.remove('drop-before', 'drop-after', 'drop-left', 'drop-right')
   }
 
   function moveDrag(e) {
     const d = drag.current
     if (!d || e.pointerId !== d.pointerId) return
-    // Follow the pointer directly instead of re-rendering on every move.
+    // The dragged panel follows the pointer; other panels only move on drop.
     d.panel.style.transform = `translate(${e.clientX - d.x}px, ${e.clientY - d.y}px)`
-    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-panel]')
-    if (d.over && d.over !== over) d.over.classList.remove('drop-before', 'drop-after')
-    if (over && over !== d.panel) {
-      const rect = over.getBoundingClientRect()
-      const midY = rect.top + rect.height / 2
-      const after = e.clientY > midY || (Math.abs(e.clientY - midY) < 24 && e.clientX > rect.left + rect.width / 2)
-      over.classList.toggle('drop-after', after)
-      over.classList.toggle('drop-before', !after)
-      d.over = over
-      d.after = after
-    } else {
-      d.over = null
+
+    let over = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-panel]')
+    if (over === d.panel) over = null
+    // In the gaps between panels, fall back to the nearest one.
+    if (!over) {
+      let best = null
+      let distance = 180
+      document.querySelectorAll('[data-panel]').forEach((el) => {
+        if (el === d.panel) return
+        const r = el.getBoundingClientRect()
+        const gap = Math.hypot(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2))
+        if (gap < distance) { distance = gap; best = el }
+      })
+      over = best
     }
+
+    if (d.over && d.over !== over) clearDrop(d.over)
+    clearDrop(over)
+    d.over = null
+    if (!over) return
+
+    const r = over.getBoundingClientRect()
+    const dx = (e.clientX - (r.left + r.width / 2)) / r.width
+    const dy = (e.clientY - (r.top + r.height / 2)) / r.height
+    const horizontal = Math.abs(dx) > Math.abs(dy)
+    const after = horizontal ? dx > 0 : dy > 0
+    over.classList.add(horizontal ? (after ? 'drop-right' : 'drop-left') : (after ? 'drop-after' : 'drop-before'))
+    d.over = over
+    d.after = after
   }
 
   function endDrag(e) {
@@ -177,7 +202,8 @@ export default function App() {
     if (!d || (e.pointerId !== undefined && e.pointerId !== d.pointerId)) return
     d.panel.style.transform = ''
     d.panel.classList.remove('dragging')
-    d.over?.classList.remove('drop-before', 'drop-after')
+    document.body.classList.remove('is-dragging')
+    clearDrop(d.over)
     const target = d.over?.dataset.panel
     drag.current = null
     if (!target || target === d.id) return
@@ -200,7 +226,7 @@ export default function App() {
 
   const panels = {
     tasks: <Calendar now={now} log={log} taskProps={taskProps} />,
-    shortcuts: <Shortcuts items={shortcuts} onManage={() => setSettingsOpen(true)} onAdd={(item) => { setShortcuts([...shortcuts, item]); notify('Added') }} notify={notify} />,
+    shortcuts: <Shortcuts items={shortcuts} onManage={() => { window.location.hash = 'settings' }} onAdd={(item) => { setShortcuts([...shortcuts, item]); notify('Added') }} notify={notify} />,
     weather: <Weather notify={notify} />,
     system: <Monitor stats={stats} />,
     activity: <Activity log={log} now={now} />,
@@ -211,7 +237,7 @@ export default function App() {
   const closeFull = () => { window.location.hash = '' }
 
   const board = (
-      <main className={`board fade ${settingsOpen || customOpen ? 'with-settings' : ''} ${page === 'full' ? 'full' : ''}`} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
+      <main className={`board fade ${route === 'fullscreen' ? 'full' : ''}`} onPointerDown={startDrag} onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}>
         <PanelStateContext.Provider value={panelState}>
         <h1 className="sr-only">Local Desk dashboard</h1>
 
@@ -219,34 +245,42 @@ export default function App() {
         {order.map((id) => (
           <PanelIdContext.Provider key={id} value={id}>{panels[id]}</PanelIdContext.Provider>
         ))}
-        {customOpen && (
-          <section id="customize" className="settings-section" aria-label="Customization">
-            <Customize custom={custom} setCustom={setCustom} />
-          </section>
-        )}
-        {settingsOpen && (
-          <section id="settings" className="settings-section" aria-label="Settings">
-            <Settings theme={theme} setTheme={setTheme} shortcuts={shortcuts} setShortcuts={setShortcuts}
-              commands={commands} setCommands={setCommands} notify={notify}
-              reset={() => {
-                setShortcuts(null)
-                setCommands(null)
-                setEarlier([])
-                try { localStorage.removeItem('desk.shortcuts') } catch { /* nothing stored */ }
-              }} />
-          </section>
-        )}
         </PanelStateContext.Provider>
       </main>
   )
 
   const status = <div role="status">{toast && <div className="toast">{toast}</div>}</div>
 
-  if (page === 'full') {
+  if (route !== 'main') {
+    if (route === 'fullscreen') {
+      return (
+        <>
+          {board}
+          <button className="btn full-exit" onClick={closeFull}><Icon name="compress" /><span className="full-exit-label">Exit</span></button>
+          {status}
+        </>
+      )
+    }
     return (
       <>
-        {board}
-        <button className="btn full-exit" onClick={closeFull}><Icon name="compress" /><span className="full-exit-label">Exit</span></button>
+        <main className={`subpage ${route}`}>
+          <header className="subpage-bar">
+            <button className="btn ghost" onClick={closeFull}><Icon name="left" size={18} /> Desk</button>
+            <h2>{route === 'customize' ? 'Customization' : 'Settings'}</h2>
+          </header>
+          {route === 'customize' ? (
+            <Customize custom={custom} setCustom={setCustom} />
+          ) : (
+            <Settings theme={theme} setTheme={setTheme} shortcuts={shortcuts} setShortcuts={setShortcuts}
+              commands={commands} setCommands={setCommands} notify={notify} auth={auth}
+              reset={() => {
+                setShortcuts(null)
+                setCommands(null)
+                setEarlier([])
+                try { localStorage.removeItem('desk.shortcuts') } catch { /* nothing stored */ }
+              }} />
+          )}
+        </main>
         {status}
       </>
     )
@@ -263,10 +297,10 @@ export default function App() {
           <button className="icon-btn" aria-label="Open full screen dashboard" onClick={openFull}>
             <Icon name="expand" />
           </button>
-          <button className="icon-btn" aria-label="Customize" aria-pressed={customOpen} onClick={() => setCustomOpen((open) => !open)}>
+          <button className="icon-btn" aria-label="Customize" aria-pressed={route === 'customize'} onClick={() => { window.location.hash = 'customize' }}>
             <Icon name="sliders" />
           </button>
-          <button className="icon-btn" aria-label="Settings" aria-pressed={settingsOpen} onClick={() => setSettingsOpen((open) => !open)}>
+          <button className="icon-btn" aria-label="Settings" aria-pressed={route === 'settings'} onClick={() => { window.location.hash = 'settings' }}>
             <Icon name="gear" />
           </button>
         </div>
@@ -275,4 +309,15 @@ export default function App() {
       {status}
     </>
   )
+}
+
+export default function App() {
+  const auth = useAuth()
+  if (auth.status === 'checking') {
+    return <main className="pair-gate"><p className="muted">Checking this device…</p></main>
+  }
+  if (auth.status === 'required') {
+    return <Pairing onPaired={auth.paired} />
+  }
+  return <Desk auth={auth} />
 }

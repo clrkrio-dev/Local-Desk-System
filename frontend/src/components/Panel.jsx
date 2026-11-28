@@ -9,7 +9,7 @@ export default function Panel({ title, action, className = '', children }) {
         aria-expanded={id ? !collapsed : undefined} onClick={onHeaderClick} onKeyDown={onHeaderKeyDown}>
         {id && <span className="drag-grip" title="Drag to reorder" aria-hidden="true"><Icon name="grip" size={18} /></span>}
         <h2>{title}</h2>
-        {id && <span className="expand-chevron" aria-hidden="true"><Icon name="chevron" size={18} /></span>}
+        <span className="expand-chevron" aria-hidden="true"><Icon name="chevron" size={18} /></span>
         {action}
       </header>
       {!collapsed && children}

@@ -1,0 +1,3 @@
+Local Desk pairing PIN: 606926
+Expires in 15 minutes.
+Open http://localhost:4000 on this computer to view or regenerate it.

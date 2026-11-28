@@ -13,10 +13,18 @@ export const LAYOUTS = ['grid', 'two', 'stack']
 
 export const DEFAULTS = { accent: 'blue', density: 'comfortable', layout: 'grid' }
 
-export function applyCustomize(custom) {
+export function normalizeCustomize(custom) {
   const settings = { ...DEFAULTS, ...(custom || {}) }
+  if (!ACCENTS[settings.accent]) settings.accent = DEFAULTS.accent
+  if (!DENSITIES.includes(settings.density)) settings.density = DEFAULTS.density
+  if (!LAYOUTS.includes(settings.layout)) settings.layout = DEFAULTS.layout
+  return settings
+}
+
+export function applyCustomize(custom) {
+  const settings = normalizeCustomize(custom)
   const root = document.documentElement
-  const accent = ACCENTS[settings.accent] || ACCENTS.blue
+  const accent = ACCENTS[settings.accent]
   root.style.setProperty('--accent', accent.accent)
   root.style.setProperty('--accent-soft', accent.soft)
   root.dataset.density = settings.density

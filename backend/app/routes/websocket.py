@@ -8,6 +8,7 @@ import asyncio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.config.setting import settings
+from app.services.auth import COOKIE, auth
 from app.services.system_monitor import monitor
 
 router = APIRouter()
@@ -15,6 +16,9 @@ router = APIRouter()
 
 @router.websocket('/ws/stats')
 async def stats_socket(websocket: WebSocket):
+    if not auth.valid(websocket.cookies.get(COOKIE)):
+        await websocket.close(code=1008)  # Policy violation: not paired.
+        return
     await websocket.accept()
     try:
         while True:

@@ -32,6 +32,8 @@ const paths = {
   volume: 'M4 9v6h4l5 4V5L8 9zM17 9a4 4 0 010 6M19 6a8 8 0 010 12',
   muted: 'M4 9v6h4l5 4V5L8 9zM17 9l5 6M22 9l-5 6',
   sliders: 'M4 7h16M4 12h16M4 17h16M9 5v4M15 10v4M8 15v4',
+  auto: 'M4 4h16v16H4zM4 9h16M4 14h16',
+  lock: 'M6 10V7a6 6 0 0112 0v3M5 10h14v11H5zM12 15v2',
 }
 
 export default function Icon({ name, size = 22, className = '' }) {

@@ -50,10 +50,43 @@ function Editor({ noun, items, fields, make, title, detail, onChange, notify }) 
   )
 }
 
-export default function Settings({ theme, setTheme, shortcuts, setShortcuts, commands, setCommands, reset, notify }) {
+export default function Settings({ theme, setTheme, shortcuts, setShortcuts, commands, setCommands, reset, notify, auth }) {
   const [confirm, setConfirm] = useState(false)
+
+  async function signOut() {
+    try {
+      await fetch('/api/pair/signout', { method: 'POST' })
+    } catch {
+      /* The computer may be off; clear the gate locally anyway. */
+    }
+    auth?.requirePair()
+  }
+
   return (
     <>
+      <Panel title="Security" className="area-security">
+        <p className="muted small">This device is paired with the computer. Sign out to require the PIN again.</p>
+        <div className="list-foot">
+          <button className="btn ghost danger-text" onClick={signOut}>Sign out this device</button>
+        </div>
+      </Panel>
+      <Panel title="iPad shortcut" className="area-ipad">
+        <p className="muted small">
+          Open <code>{window.location.origin}</code> in Safari on your iPad, then tap
+          Share → Add to Home Screen. It opens like an app with its own icon.
+        </p>
+        <p className="muted small">On the computer, use its network address instead of <code>localhost</code>.</p>
+        <div className="list-foot">
+          <button className="btn ghost" onClick={() => {
+            const text = window.location.origin
+            if (navigator.clipboard?.writeText) {
+              navigator.clipboard.writeText(text).then(() => notify('Address copied'), () => notify(text))
+            } else {
+              notify(text)
+            }
+          }}>Copy address</button>
+        </div>
+      </Panel>
       <Panel title="Theme" className="area-theme">
         <div className="segmented">
           {Object.entries(themes).map(([id, t]) => (

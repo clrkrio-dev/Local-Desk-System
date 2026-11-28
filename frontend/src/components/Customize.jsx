@@ -13,12 +13,21 @@ export default function Customize({ custom, setCustom }) {
 
   return (
     <Panel title="Customization" className="area-customize">
+      <div className="customize-left">
       <div className="customize-preview">
         <span className="preview-dot" />
         <span className="preview-text">Live preview</span>
         <button className="btn primary">Button</button>
         <span className="pill ok">Active</span>
       </div>
+      <div className="preview-sample">
+        <div className="row"><span className="box"><Icon name="check" size={18} /></span><span>Sample task</span></div>
+        <div className="cards">
+          <span className="card"><span className="tile blue"><Icon name="code" size={24} /></span><span className="card-name">App</span></span>
+        </div>
+      </div>
+      </div>
+      <div className="customize-right">
       <div className="customize-section">
         <div className="section-head">
           <h3 className="muted small">Color theme</h3>
@@ -52,6 +61,7 @@ export default function Customize({ custom, setCustom }) {
       </div>
       <div className="list-foot">
         <button className="btn ghost" onClick={() => setCustom(DEFAULTS)}>Reset to default</button>
+      </div>
       </div>
     </Panel>
   )
