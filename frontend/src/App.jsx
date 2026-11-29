@@ -10,6 +10,7 @@ import Shortcuts from './components/Shortcuts.jsx'
 import { dayKey } from './dates.js'
 import { commands as defaultCommands, shortcuts as defaultShortcuts } from './config.js'
 import { useAuth } from './hooks/useAuth.js'
+import { useSession } from './hooks/useSession.js'
 import { useStats } from './hooks/useStats.js'
 import { canStore, useStored } from './hooks/useStored.js'
 import { useTimer } from './hooks/useTimer.js'
@@ -87,6 +88,7 @@ function Desk({ auth }) {
   const shortcuts = savedShortcuts || [...defaultShortcuts, ...earlier]
   const commands = savedCommands || defaultCommands
   const stats = useStats()
+  const session = useSession()
   const timer = useTimer()
   const now = useNow()
   useTheme(theme)
@@ -272,7 +274,7 @@ function Desk({ auth }) {
             <Customize custom={custom} setCustom={setCustom} />
           ) : (
             <Settings theme={theme} setTheme={setTheme} shortcuts={shortcuts} setShortcuts={setShortcuts}
-              commands={commands} setCommands={setCommands} notify={notify} auth={auth}
+              commands={commands} setCommands={setCommands} notify={notify} auth={auth} session={session}
               reset={() => {
                 setShortcuts(null)
                 setCommands(null)

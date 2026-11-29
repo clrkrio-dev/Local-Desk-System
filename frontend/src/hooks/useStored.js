@@ -23,6 +23,8 @@ export function useStored(key, initial) {
   useEffect(() => {
     try {
       localStorage.setItem(key, JSON.stringify(value))
+      // Lets the session snapshot follow every saved change.
+      window.dispatchEvent(new CustomEvent('desk:saved', { detail: key }))
     } catch {
       /* Kept in memory; the interface warns through canStore. */
     }

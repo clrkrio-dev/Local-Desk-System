@@ -25,10 +25,15 @@ class PinRequest(BaseModel):
 
 @router.get('/api/pair/status')
 def status(request: Request):
-    return {
-        'authenticated': auth.valid(request.cookies.get(COOKIE)),
-        'session': auth.paired(),
-    }
+    token = request.cookies.get(COOKIE)
+    ok = auth.valid(token)
+    if not ok:
+        import logging
+        expected = (auth._state.get('session') or {}).get('token')
+        logging.getLogger('pair').warning(
+            'status rejected: cookie=%s stored=%s', str(token)[:8], str(expected)[:8],
+        )
+    return {'authenticated': ok, 'session': auth.paired()}
 
 
 @router.get('/api/pair/pin')

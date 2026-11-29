@@ -459,4 +459,6 @@ html[data-layout="grid"] #root [data-panel="activity"] { grid-row: 3 !important;
 .area-security .list-foot { margin-top: 6px; }
 .area-ipad p { margin-bottom: 8px; }
 .area-ipad .list-foot { margin-top: 6px; }
+.area-session p { margin-bottom: 8px; }
+.area-session .list-foot { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
 

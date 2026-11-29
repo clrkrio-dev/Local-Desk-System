@@ -50,7 +50,29 @@ function Editor({ noun, items, fields, make, title, detail, onChange, notify }) 
   )
 }
 
-export default function Settings({ theme, setTheme, shortcuts, setShortcuts, commands, setCommands, reset, notify, auth }) {
+function SessionPanel({ session, notify }) {
+  const [confirm, setConfirm] = useState(false)
+  const when = session.savedAt ? new Date(session.savedAt).toLocaleString() : 'Not saved yet'
+
+  return (
+    <Panel title="Session" className="area-session">
+      <p className="muted small">Your layout, theme, tasks, shortcuts and activity save automatically on this device.</p>
+      <p className="muted small">Save now keeps a restore point. Last saved: {when}</p>
+      <div className="list-foot">
+        <button className="btn ghost" onClick={() => { session.savePoint(); notify('Session saved') }}>Save now</button>
+        <button className="btn ghost" disabled={!session.hasSnapshot} onClick={() => setConfirm(true)}>Restore saved session</button>
+      </div>
+      {confirm && (
+        <Confirm title="Restore saved session?"
+          text="Your current layout, tasks and shortcuts will be replaced with the last saved snapshot."
+          action="Restore" onClose={() => setConfirm(false)}
+          onConfirm={() => { session.restore() }} />
+      )}
+    </Panel>
+  )
+}
+
+export default function Settings({ theme, setTheme, shortcuts, setShortcuts, commands, setCommands, reset, notify, auth, session }) {
   const [confirm, setConfirm] = useState(false)
 
   async function signOut() {
@@ -64,6 +86,7 @@ export default function Settings({ theme, setTheme, shortcuts, setShortcuts, com
 
   return (
     <>
+      <SessionPanel session={session} notify={notify} />
       <Panel title="Security" className="area-security">
         <p className="muted small">This device is paired with the computer. Sign out to require the PIN again.</p>
         <div className="list-foot">

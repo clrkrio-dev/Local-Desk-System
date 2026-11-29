@@ -1,8 +1,9 @@
 """PIN pairing and session cookies for the Local Desk dashboard.
 
-A short-lived PIN is shown on the computer; entering it on the iPad creates a
-long-lived session token stored in an HTTP-only cookie. State lives in a small
-JSON file so pairing survives backend restarts at login.
+A short-lived PIN is shown on the computer; entering it on a device creates a
+long-lived session token stored in an HTTP-only cookie. Several devices can
+stay paired at once, and state lives in a small JSON file so sessions survive
+backend restarts at login.
 """
 
 import json
@@ -25,6 +26,10 @@ class Auth:
             self._state = json.loads(DATA.read_text())
         except Exception:
             self._state = {}
+        # Older files stored a single session; carry it forward.
+        if 'sessions' not in self._state:
+            old = self._state.pop('session', None)
+            self._state['sessions'] = {old['token']: old['expires']} if old else {}
         self._ensure_pin()
         self._save()
 
@@ -38,7 +43,7 @@ class Auth:
         pin = f'{secrets.randbelow(10 ** PIN_LENGTH):0{PIN_LENGTH}d}'
         self._state.update(pin=pin, pin_expires=time.time() + PIN_TTL, attempts=0)
         if revoke:
-            self._state['session'] = None
+            self._state['sessions'] = {}
         self._save()
         # Also drop a copy on disk so the PIN can be read without a browser.
         try:
@@ -53,7 +58,7 @@ class Auth:
 
     def _ensure_pin(self):
         if self._state.get('pin_expires', 0) <= time.time():
-            # Expiring the PIN rotates it without signing out a paired device.
+            # Expiring the PIN rotates it without signing out paired devices.
             self._new_pin()
 
     def pin(self):
@@ -65,7 +70,7 @@ class Auth:
         return self._state['pin_expires']
 
     def paired(self):
-        return bool(self._state.get('session'))
+        return bool(self._state.get('sessions'))
 
     def verify(self, pin):
         """Return (ok, token_or_error). A bad run rotates the PIN."""
@@ -82,7 +87,10 @@ class Auth:
             left = MAX_ATTEMPTS - self._state['attempts']
             return False, f'Incorrect PIN. {left} attempts left.'
         token = secrets.token_urlsafe(32)
-        self._state.update(session={'token': token, 'expires': time.time() + SESSION_TTL}, attempts=0)
+        now = time.time()
+        sessions = {t: exp for t, exp in self._state.get('sessions', {}).items() if exp > now}
+        sessions[token] = now + SESSION_TTL
+        self._state.update(sessions=sessions, attempts=0)
         self._save()
         # Each pairing session gets its own code: retire the one just used.
         self._new_pin()
@@ -91,32 +99,31 @@ class Auth:
     def valid(self, token):
         if not token:
             return False
-        session = self._state.get('session')
-        if not session or not secrets.compare_digest(str(token), str(session.get('token', ''))):
+        expiry = self._state.get('sessions', {}).get(token)
+        if expiry is None:
             return False
-        if session.get('expires', 0) <= time.time():
-            self._state['session'] = None
+        if expiry <= time.time():
+            self._state['sessions'].pop(token, None)
             self._save()
             return False
         return True
 
     def signout(self, token):
-        session = self._state.get('session')
-        if session and secrets.compare_digest(str(token), str(session.get('token', ''))):
-            self._state['session'] = None
+        if token and self._state.get('sessions', {}).pop(token, None):
             self._save()
             # The next session must start with a fresh code too.
             self._new_pin()
 
-    def regenerate(self):
-        return self._new_pin(revoke=True)
-
     def revoke(self):
-        """Sign out whatever device is paired (computer-console action)."""
-        if self._state.get('session'):
-            self._state['session'] = None
+        """Sign out all paired devices (computer-console action)."""
+        if self._state.get('sessions'):
+            self._state['sessions'] = {}
             self._save()
             self._new_pin()
+
+    def regenerate(self):
+        # Rotating the code must not sign out already paired devices.
+        return self._new_pin()
 
 
 auth = Auth()
